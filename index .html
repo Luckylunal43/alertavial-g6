@@ -149,7 +149,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--fan);outline-of
 const $=id=>document.getElementById(id);
 const UMB_CAB=30,UMB_T=28,CONF=3,T_ESC=5000;
 let cabC=0,manC=0,enEm=false,tIni=0,eventos=0,lastLog=0,sound=false,ac=null,osc=null,gain=null;
-let hand={x:300,y:305},scn=null,modo='wokwi';
+let hand={x:300,y:305},scn=null,modo='wokwi',cli=null;
 function setModo(m){modo=m;$('bModo').textContent='Modo: '+(m==='wokwi'?'Wokwi (datos del ESP32)':'Web (controles propios)')}
 
 function log(t,cls){const l=$('log');const s=document.createElement('span');if(cls)s.className=cls;s.textContent=t+'\n';l.appendChild(s);while(l.childNodes.length>60)l.removeChild(l.firstChild);l.scrollTop=l.scrollHeight}
@@ -218,7 +218,7 @@ log('AlertaVial iniciado');
 
 // ---- Conexión con Wokwi (ESP32) por MQTT ----
 try{
-  const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt');
+  const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt');cli=c;
   c.on('connect',()=>{c.subscribe('alertavial-g6/estado');log('MQTT conectado: esperando datos de Wokwi')});
   c.on('error',()=>log('MQTT: no se pudo conectar'));
   c.on('message',(t,m)=>{
@@ -228,6 +228,8 @@ try{
     $('manos').checked=!!d.manos;   // el resto lo calcula la página igual que ahora
   });
 }catch(e){log('MQTT no disponible en esta página')}
+// En modo Web, la página manda sus valores al ESP32 (Wokwi)
+setInterval(()=>{if(modo==='web'&&cli&&cli.connected)cli.publish('alertavial-g6/control',JSON.stringify({pitch:+$('pitch').value,temp:+$('temp').value,manos:$('manos').checked?1:0}))},200);
 </script>
 </body>
 </html>

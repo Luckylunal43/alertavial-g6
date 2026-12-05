@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AlertaVial · Simulador 2D de somnolencia</title>
+<style>
+:root{--bg:#f1f3f6;--panel:#ffffff;--ink:#16202c;--mute:#5d6b7b;--line:#d5dbe3;--cab:#0e1824;--dash:#1b2635;--amber:#f2b45a;--ok:#34d27b;--fan:#3aa0ff;--bad:#ff4a4a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1119;--panel:#121c28;--ink:#e6ecf3;--mute:#8d9bad;--line:#243245}}
+:root[data-theme="dark"]{--bg:#0a1119;--panel:#121c28;--ink:#e6ecf3;--mute:#8d9bad;--line:#243245}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+*{box-sizing:border-box}
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:14px 18px}
+h1{font-size:19px;margin:0;font-weight:700}
+h1 small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+#badge{padding:6px 14px;border-radius:6px;font-weight:700;border:2px solid var(--ok);color:var(--ok);background:transparent}
+#badge.prev{border-color:var(--fan);color:var(--fan)}
+#badge.emer{border-color:var(--bad);color:#fff;background:var(--bad)}
+main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;padding:0 18px 18px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#scene{display:block;width:100%;height:auto;background:var(--cab)}
+.side{display:flex;flex-direction:column;gap:14px}
+.pad{padding:14px}
+h2{font-size:14px;margin:0 0 10px;font-weight:700}
+.leds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:12.5px;color:var(--mute)}
+.led{width:26px;height:26px;border-radius:50%;margin:0 auto 6px;background:#2a3544;border:2px solid #3a4658;transition:box-shadow .08s,background .08s}
+.led.on.g{background:var(--ok);box-shadow:0 0 14px var(--ok)}
+.led.on.b{background:var(--fan);box-shadow:0 0 14px var(--fan)}
+.led.on.r{background:var(--bad);box-shadow:0 0 16px var(--bad)}
+.led.on.z{background:var(--amber);box-shadow:0 0 16px var(--amber)}
+#log{height:210px;overflow:auto;margin:0;padding:12px;background:#0b121b;color:#9fe3b8;font:12px/1.5 Consolas,"Courier New",monospace;white-space:pre-wrap}
+#log .ev{color:#ffb4b4}
+.ctrl{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+label{display:flex;justify-content:space-between;font-weight:600;margin-bottom:4px}
+label output{font-weight:400;color:var(--mute)}
+input[type=range]{width:100%;accent-color:var(--amber)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 22px}
+button{font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button.main{background:var(--amber);border-color:var(--amber);color:#2a1c05}
+button:focus-visible,input:focus-visible{outline:3px solid var(--fan);outline-offset:2px}
+.sw{display:flex;align-items:center;gap:10px;font-weight:600}
+.road{animation:road .5s linear infinite}
+.pole{animation:pole 2.4s linear infinite}
+@keyframes road{to{stroke-dashoffset:-60}}
+@keyframes pole{from{transform:translateX(640px)}to{transform:translateX(-80px)}}
+.fan{transform-origin:555px 262px}
+.fan.spin{animation:spin .4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.road,.pole{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>AlertaVial<small>Simulación 2D · misma lógica que el sketch de Arduino Uno</small></h1>
+  <div id="badge" role="status">NORMAL</div>
+</header>
+
+<main>
+  <div class="card">
+    <svg id="scene" viewBox="0 0 640 380" role="img" aria-label="Conductor al volante visto de lado">
+      <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070d16"/><stop offset="1" stop-color="#16263a"/></linearGradient></defs>
+      <rect width="640" height="380" fill="url(#sky)"/>
+      <g opacity=".9">
+        <circle cx="90" cy="50" r="2" fill="#fff"/><circle cx="220" cy="30" r="1.5" fill="#fff"/><circle cx="410" cy="62" r="2" fill="#fff"/><circle cx="560" cy="28" r="1.5" fill="#fff"/>
+      </g>
+      <rect y="318" width="640" height="62" fill="#0b121b"/>
+      <line class="road" x1="0" y1="350" x2="640" y2="350" stroke="#7f8da0" stroke-width="4" stroke-dasharray="30 30"/>
+      <g class="pole"><rect x="0" y="210" width="6" height="108" fill="#33445b"/><rect x="-14" y="206" width="30" height="6" fill="#f2b45a"/></g>
+      <g class="pole" style="animation-delay:-1.2s"><rect x="0" y="210" width="6" height="108" fill="#33445b"/><rect x="-14" y="206" width="30" height="6" fill="#f2b45a"/></g>
+      <!-- cabina -->
+      <path d="M0 150 L610 150 L640 190 L640 380 L0 380Z" fill="none"/>
+      <rect x="0" y="0" width="640" height="14" fill="#0a111a"/>
+      <!-- asiento -->
+      <rect x="170" y="190" width="40" height="150" rx="16" fill="#2a3648"/>
+      <rect x="170" y="300" width="140" height="40" rx="14" fill="#2a3648"/>
+      <!-- torso -->
+      <path d="M205 215 Q205 190 235 190 Q268 192 272 220 L282 304 L212 304Z" fill="#4a6b8f"/>
+      <!-- muslo y pierna -->
+      <path d="M212 292 L360 292 L368 322 L214 322Z" fill="#33485f"/>
+      <!-- brazo -->
+      <path id="arm" d="" fill="none" stroke="#5b86b3" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle id="hand" r="9" fill="#e0b894"/>
+      <!-- cabeza -->
+      <g id="head">
+        <rect x="241" y="176" width="16" height="30" rx="6" fill="#d6ad88"/>
+        <circle cx="250" cy="150" r="30" fill="#e0b894"/>
+        <path d="M222 148 Q222 118 252 118 Q280 120 278 142 Q262 130 236 140Z" fill="#2b2118"/>
+        <path d="M279 150 l10 8 l-10 4z" fill="#d6ad88"/>
+        <ellipse id="eye" cx="266" cy="148" rx="5" ry="5" fill="#fff"/>
+        <circle id="pupil" cx="268" cy="148" r="2.4" fill="#222"/>
+        <path id="lid" d="M259 148 h14" stroke="#2b2118" stroke-width="2.5" stroke-linecap="round" opacity="0"/>
+        <path d="M262 168 q8 2 14 0" stroke="#8a4a3c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <text id="zz" x="285" y="112" fill="#9ec5ff" font-size="22" font-weight="700" opacity="0">Z z z</text>
+      </g>
+      <!-- volante -->
+      <line x1="400" y1="212" x2="456" y2="276" stroke="#3a475a" stroke-width="10" stroke-linecap="round"/>
+      <ellipse cx="396" cy="210" rx="12" ry="46" transform="rotate(14 396 210)" fill="none" stroke="#c4ccd8" stroke-width="8"/>
+      <!-- tablero -->
+      <path d="M440 250 L640 232 L640 380 L440 380Z" fill="var(--dash)"/>
+      <rect x="470" y="276" width="70" height="20" rx="4" fill="#0e1824"/>
+      <text x="505" y="291" fill="#f2b45a" font-size="12" text-anchor="middle" id="dashT">24.0 °C</text>
+      <circle cx="555" cy="262" r="18" fill="#0e1824"/>
+      <g id="fan" class="fan"><path d="M555 262 l-4 -15 a16 16 0 0 1 8 0z M555 262 l15 -4 a16 16 0 0 1 0 8z M555 262 l4 15 a16 16 0 0 1 -8 0z M555 262 l-15 4 a16 16 0 0 1 0 -8z" fill="#3aa0ff" opacity=".85"/></g>
+      <text x="505" y="316" fill="#8d9bad" font-size="11" text-anchor="middle">cabina</text>
+      <text x="555" y="316" fill="#8d9bad" font-size="11" text-anchor="middle">ventilador</text>
+      <!-- sensores -->
+      <rect x="224" y="108" width="20" height="10" rx="2" fill="#2e8f6a"/>
+      <text x="234" y="100" fill="#7fd9b5" font-size="11" text-anchor="middle">MPU6050</text>
+      <text id="alertTxt" x="320" y="60" fill="#ff4a4a" font-size="26" font-weight="700" text-anchor="middle" opacity="0">¡DESPIERTA!</text>
+    </svg>
+  </div>
+
+  <div class="side">
+    <div class="card pad">
+      <h2>Salidas del Arduino</h2>
+      <div class="leds">
+        <div><div class="led g" id="lG"></div>Normal<br>pin 4</div>
+        <div><div class="led b" id="lB"></div>Ventilador<br>pin 5</div>
+        <div><div class="led r" id="lR"></div>Alerta<br>pin 6</div>
+        <div><div class="led z" id="lZ"></div>Buzzer<br>pin 8</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2 style="padding:12px 14px 0;margin:0">Monitor serie (9600)</h2>
+      <pre id="log" aria-live="off"></pre>
+    </div>
+  </div>
+</main>
+
+<section class="card pad" style="margin:0 18px 14px">
+  <div class="ctrl">
+    <div><label for="pitch">Cabeceo (pitch) <output id="oP">0°</output></label><input id="pitch" type="range" min="-60" max="60" step="1" value="0"></div>
+    <div><label for="temp">Temperatura de cabina <output id="oT">24 °C</output></label><input id="temp" type="range" min="15" max="40" step="0.5" value="24"></div>
+    <div class="sw"><input id="manos" type="checkbox" checked><label for="manos" style="margin:0">Manos en el volante (pin 7 en LOW)</label></div>
+  </div>
+</section>
+<div class="btns">
+  <button class="main" id="bSleep">Simular que se duerme</button>
+  <button id="bReset">Reiniciar</button>
+  <button id="bSound">Sonido: apagado</button>
+  <button id="bModo">Modo: Wokwi (datos del ESP32)</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const UMB_CAB=30,UMB_T=28,CONF=3,T_ESC=5000;
+let cabC=0,manC=0,enEm=false,tIni=0,eventos=0,lastLog=0,sound=false,ac=null,osc=null,gain=null;
+let hand={x:300,y:305},scn=null,modo='wokwi',cli=null;
+function setModo(m){modo=m;$('bModo').textContent='Modo: '+(m==='wokwi'?'Wokwi (datos del ESP32)':'Web (controles propios)')}
+
+function log(t,cls){const l=$('log');const s=document.createElement('span');if(cls)s.className=cls;s.textContent=t+'\n';l.appendChild(s);while(l.childNodes.length>60)l.removeChild(l.firstChild);l.scrollTop=l.scrollHeight}
+function beep(on,f){if(!sound||!ac)return;if(on){osc.frequency.value=f;gain.gain.value=.05}else gain.gain.value=0}
+
+function tick(){
+  const pitch=+$('pitch').value,temp=+$('temp').value,manos=$('manos').checked,now=performance.now();
+  cabC=Math.abs(pitch)>UMB_CAB?Math.min(cabC+1,100):0;
+  manC=!manos?Math.min(manC+1,100):0;
+  const emer=cabC>=CONF||manC>=CONF,calor=temp>UMB_T;
+  if(emer&&!enEm){enEm=true;tIni=now;eventos++;log('EVENTO #'+eventos,'ev')}
+  if(!emer&&enEm){enEm=false;log('Fin del evento. Duracion (ms): '+Math.round(now-tIni))}
+  const esc=emer&&now-tIni>=T_ESC,estado=emer?'EMERGENCIA':calor?'PREVENTIVA':'NORMAL';
+  const semi=esc?100:200,tono=emer&&Math.floor(now/semi)%2===0;
+  beep(tono,esc?2000:1000);
+  $('lG').classList.toggle('on',estado==='NORMAL');
+  $('lB').classList.toggle('on',calor);
+  $('lR').classList.toggle('on',emer);
+  $('lZ').classList.toggle('on',tono);
+  $('fan').classList.toggle('spin',calor);
+  const b=$('badge');b.textContent=esc?'EMERGENCIA · ESCALADA':estado;b.className=emer?'emer':calor?'prev':'';
+  $('alertTxt').setAttribute('opacity',emer&&Math.floor(now/300)%2===0?1:0);
+  if(now-lastLog>=500){lastLog=now;log('Estado: '+estado+' | pitch='+pitch.toFixed(1)+' | manos='+(manos?'SI':'NO')+' | T='+temp.toFixed(1)+' C | eventos='+eventos+(esc?' | ESCALADA':''))}
+}
+setInterval(tick,100);
+
+function draw(){
+  const pitch=+$('pitch').value,manos=$('manos').checked,temp=+$('temp').value;
+  $('head').setAttribute('transform','rotate('+pitch+' 250 205)');
+  const closed=Math.min(1,Math.max(0,Math.abs(pitch)/30));
+  $('eye').setAttribute('ry',(5*(1-closed*.9)).toFixed(2));
+  $('pupil').setAttribute('opacity',closed>.8?0:1);
+  $('lid').setAttribute('opacity',closed>.8?1:0);
+  $('zz').setAttribute('opacity',Math.abs(pitch)>18?1:0);
+  const tx=manos?392:302,ty=manos?204:306;
+  hand.x+=(tx-hand.x)*.12;hand.y+=(ty-hand.y)*.12;
+  const ex=manos?322:285,ey=manos?262:278;
+  $('arm').setAttribute('d','M252 226 L'+ex+' '+ey+' L'+hand.x.toFixed(1)+' '+hand.y.toFixed(1));
+  $('hand').setAttribute('cx',hand.x);$('hand').setAttribute('cy',hand.y);
+  $('oP').textContent=pitch+'°';$('oT').textContent=temp+' °C';$('dashT').textContent=temp.toFixed(1)+' °C';
+  if(scn){
+    const t=(performance.now()-scn)/1000;
+    const ramp=(a,b,t0,t1)=>a+(b-a)*Math.min(1,Math.max(0,(t-t0)/(t1-t0)));
+    let p=ramp(0,44,2,6.5);if(t>6.5&&t<15)p=44+Math.sin(t*2)*3;if(t>=15)p=ramp(44,0,15,16.5);
+    $('pitch').value=Math.round(p);
+    $('temp').value=ramp(24,29,0.5,3);
+    $('manos').checked=!(t>=4&&t<15.5);
+    if(t>17)scn=null;
+  }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+$('bSleep').onclick=()=>{setModo('web');reset();scn=performance.now()};
+$('bModo').onclick=()=>{scn=null;setModo(modo==='wokwi'?'web':'wokwi')};
+function reset(){scn=null;$('pitch').value=0;$('temp').value=24;$('manos').checked=true}
+$('bReset').onclick=()=>{reset();log('--- reinicio ---')};
+$('bSound').onclick=()=>{
+  sound=!sound;
+  if(sound&&!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)();osc=ac.createOscillator();gain=ac.createGain();gain.gain.value=0;osc.type='square';osc.connect(gain).connect(ac.destination);osc.start()}catch(e){sound=false}}
+  if(!sound&&gain)gain.gain.value=0;
+  $('bSound').textContent='Sonido: '+(sound?'encendido':'apagado');
+};
+['pitch','temp','manos'].forEach(i=>$(i).addEventListener('input',()=>{scn=null;setModo('web')}));
+log('AlertaVial iniciado');
+
+// ---- Conexión con Wokwi (ESP32) por MQTT ----
+try{
+  const c=mqtt.connect('wss://broker.hivemq.com:8884/mqtt');cli=c;
+  c.on('connect',()=>{c.subscribe('alertavial-g6/estado');log('MQTT conectado: esperando datos de Wokwi')});
+  c.on('error',()=>log('MQTT: no se pudo conectar'));
+  c.on('message',(t,m)=>{
+    if(modo!=='wokwi')return;
+    const d=JSON.parse(m.toString());
+    $('pitch').value=d.pitch;$('temp').value=d.temp;
+    $('manos').checked=!!d.manos;   // el resto lo calcula la página igual que ahora
+  });
+}catch(e){log('MQTT no disponible en esta página')}
+// En modo Web, la página manda sus valores al ESP32 (Wokwi)
+setInterval(()=>{if(modo==='web'&&cli&&cli.connected)cli.publish('alertavial-g6/control',JSON.stringify({pitch:+$('pitch').value,temp:+$('temp').value,manos:$('manos').checked?1:0}))},200);
+</script>
+</body>
+</html>
